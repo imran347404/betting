@@ -313,6 +313,16 @@
     .modal-header h3 { margin: 0; color: var(--gold); }
 
     .mobile-only { display: none; }
+    .sidebar-scrim {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.6);
+      z-index: 45;
+    }
+    .sidebar-scrim.open { display: block; }
+    .mobile-bottom-nav { display: none; }
+
     @media (max-width: 900px) {
       .mobile-only { display: inline-flex; }
       .sidebar {
@@ -322,9 +332,123 @@
         bottom: 0;
         z-index: 50;
         transition: left 0.25s ease;
+        padding-bottom: 84px;
       }
       .sidebar.open { left: 0; }
-      .section-container { padding: 16px; }
+      .topbar { padding: 12px 14px; }
+      .topbar h2 { font-size: 16px; }
+      .section-container { padding: 14px 12px 92px; }
+      .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .stat-card { padding: 14px; }
+      .stat-value { font-size: 22px; }
+      .form-grid { grid-template-columns: 1fr; }
+      .alert, .toast { margin: 10px 12px 0; }
+
+      .mobile-bottom-nav {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 40;
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 4px;
+        padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+        background: rgba(10, 18, 36, 0.96);
+        backdrop-filter: blur(12px);
+        border-top: 1px solid var(--border);
+      }
+      .mbn-item {
+        position: relative;
+        background: transparent;
+        border: none;
+        color: var(--muted);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        padding: 6px 4px;
+        border-radius: 10px;
+        font-family: inherit;
+        font-size: 10px;
+        font-weight: 600;
+        cursor: pointer;
+        min-height: 46px;
+      }
+      .mbn-item.active {
+        background: rgba(255, 215, 0, 0.14);
+        color: var(--gold);
+      }
+      .mbn-badge {
+        position: absolute;
+        top: 3px;
+        right: 12px;
+        background: var(--orange);
+        color: #fff;
+        font-size: 9px;
+        font-weight: 700;
+        padding: 1px 5px;
+        border-radius: 999px;
+      }
+    }
+
+    @media (max-width: 768px) {
+      input, select, textarea { font-size: 16px; min-height: 44px; }
+      .btn { min-height: 44px; }
+      .btn-sm { min-height: 38px; padding: 7px 12px; }
+      .panel-card { padding: 14px; }
+
+      .table-wrap { overflow-x: visible; }
+      .table-wrap table,
+      .table-wrap thead,
+      .table-wrap tbody,
+      .table-wrap th,
+      .table-wrap td,
+      .table-wrap tr { display: block; width: 100%; }
+      .table-wrap thead { display: none; }
+      .table-wrap tr {
+        background: rgba(15, 23, 42, 0.72);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 12px;
+        margin-bottom: 12px;
+      }
+      .table-wrap td {
+        border-bottom: 1px solid rgba(51, 65, 85, 0.45);
+        padding: 8px 0;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+        word-break: break-word;
+      }
+      .table-wrap td:last-child { border-bottom: none; padding-bottom: 0; }
+      .table-wrap td::before {
+        content: attr(data-label);
+        font-size: 10px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.6px;
+        color: var(--gold);
+      }
+      .table-wrap td.actions-cell {
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding-top: 10px;
+      }
+      .table-wrap td.actions-cell::before {
+        flex-basis: 100%;
+      }
+
+      .modal-backdrop { align-items: flex-end; padding: 0; }
+      .modal-card {
+        max-width: 100%;
+        border-radius: 20px 20px 0 0;
+        max-height: 88vh;
+        padding: 18px 16px calc(20px + env(safe-area-inset-bottom));
+      }
     }
   </style>
 </head>
@@ -428,6 +552,26 @@
       <div id="toast-banner" class="toast hidden"></div>
       <div id="section-container" class="section-container"></div>
     </main>
+
+    <div id="sidebar-scrim" class="sidebar-scrim"></div>
+    <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Mobile Navigation">
+      <button type="button" class="mbn-item active" data-mbn-section="dashboard">
+        <span>🏠</span><span>Home</span>
+      </button>
+      <button type="button" class="mbn-item" data-mbn-section="deposits">
+        <span>💰</span><span>Deposits</span>
+        <span id="mobile-pending-badge" class="mbn-badge hidden">0</span>
+      </button>
+      <button type="button" class="mbn-item" data-mbn-section="users">
+        <span>👤</span><span>Users</span>
+      </button>
+      <button type="button" class="mbn-item" data-mbn-section="matches">
+        <span>⚽</span><span>Matches</span>
+      </button>
+      <button type="button" id="mobile-more-btn" class="mbn-item">
+        <span>☰</span><span>Menu</span>
+      </button>
+    </nav>
   </div>
 
   <!-- Reusable Modal -->
@@ -676,18 +820,45 @@
     };
 
     $("logout-btn").onclick = () => signOut(auth);
-    $("open-sidebar-btn").onclick = () => $("sidebar").classList.add("open");
-    $("close-sidebar-btn").onclick = () => $("sidebar").classList.remove("open");
+    function openMobileDrawer() {
+      $("sidebar").classList.add("open");
+      $("sidebar-scrim")?.classList.add("open");
+    }
+    function closeMobileDrawer() {
+      $("sidebar").classList.remove("open");
+      $("sidebar-scrim")?.classList.remove("open");
+    }
+    $("open-sidebar-btn").onclick = openMobileDrawer;
+    $("close-sidebar-btn").onclick = closeMobileDrawer;
+    if ($("sidebar-scrim")) $("sidebar-scrim").onclick = closeMobileDrawer;
+    if ($("mobile-more-btn")) $("mobile-more-btn").onclick = openMobileDrawer;
+
+    function syncActiveNavState(sectionKey) {
+      document.querySelectorAll(".nav-item").forEach((n) => {
+        n.classList.toggle("active", n.dataset.section === sectionKey);
+      });
+      document.querySelectorAll(".mbn-item[data-mbn-section]").forEach((m) => {
+        m.classList.toggle("active", m.dataset.mbnSection === sectionKey);
+      });
+    }
+
     $("sidebar-nav").onclick = (e) => {
       const btn = e.target.closest(".nav-item");
       if (!btn) return;
-      document.querySelectorAll(".nav-item").forEach((n) => n.classList.remove("active"));
-      btn.classList.add("active");
       store.section = btn.dataset.section;
+      syncActiveNavState(store.section);
       $("section-title").textContent = btn.querySelector("span")?.textContent || btn.textContent;
-      $("sidebar").classList.remove("open");
+      closeMobileDrawer();
       renderSection();
     };
+
+    if ($("mobile-bottom-nav")) {
+      $("mobile-bottom-nav").onclick = (e) => {
+        const btn = e.target.closest(".mbn-item[data-mbn-section]");
+        if (!btn) return;
+        navigateToSection(btn.dataset.mbnSection);
+      };
+    }
 
     function clearListeners() {
       store.unsubs.forEach((u) => u());
@@ -696,14 +867,16 @@
 
     function updatePendingDepositBadge() {
       const pendingCount = store.deposits.filter((d) => (d.status || "pending") === "pending").length;
-      const badge = $("pending-deposits-badge");
-      if (!badge) return;
-      if (pendingCount > 0) {
-        badge.textContent = pendingCount > 99 ? "99+" : String(pendingCount);
-        badge.classList.remove("hidden");
-      } else {
-        badge.classList.add("hidden");
-      }
+      const text = pendingCount > 99 ? "99+" : String(pendingCount);
+      [$("pending-deposits-badge"), $("mobile-pending-badge")].forEach((badge) => {
+        if (!badge) return;
+        if (pendingCount > 0) {
+          badge.textContent = text;
+          badge.classList.remove("hidden");
+        } else {
+          badge.classList.add("hidden");
+        }
+      });
     }
 
     function subscribeAll() {
@@ -760,28 +933,45 @@
       return (map[store.section] || []).includes(key);
     }
 
+    function decorateMobileTables(container) {
+      if (!container) return;
+      container.querySelectorAll("table").forEach((table) => {
+        const headers = Array.from(table.querySelectorAll("thead th")).map((th) => th.textContent.trim());
+        table.querySelectorAll("tbody tr").forEach((tr) => {
+          const cells = tr.querySelectorAll("td");
+          if (cells.length === 1 && cells[0].hasAttribute("colspan")) return;
+          cells.forEach((td, i) => {
+            if (!td.hasAttribute("data-label") && headers[i]) {
+              td.setAttribute("data-label", headers[i]);
+            }
+          });
+        });
+      });
+    }
+
     function renderSection() {
       const container = $("section-container");
       switch (store.section) {
-        case "dashboard": return renderDashboard(container);
-        case "deposits": return renderDeposits(container);
-        case "payments": return renderPaymentSettings(container);
-        case "users": return renderUsers(container);
-        case "matches": return renderMatches(container);
-        case "categories": return renderCategories(container);
-        case "packages": return renderPackages(container);
-        case "transactions": return renderTransactions(container);
-        case "unlocks": return renderUnlocks(container);
-        case "notifications": return renderNotifications(container);
-        case "sliders": return renderSliders(container);
-        case "popup": return renderPopupSettings(container);
-        case "settings": return renderAppSettings(container);
-        case "support": return renderSupportSettings(container);
-        case "legal": return renderLegalSettings(container);
-        case "analytics": return renderAnalytics(container);
-        case "logs": return renderLogs(container);
-        case "admins": return renderAdmins(container);
+        case "dashboard": renderDashboard(container); break;
+        case "deposits": renderDeposits(container); break;
+        case "payments": renderPaymentSettings(container); break;
+        case "users": renderUsers(container); break;
+        case "matches": renderMatches(container); break;
+        case "categories": renderCategories(container); break;
+        case "packages": renderPackages(container); break;
+        case "transactions": renderTransactions(container); break;
+        case "unlocks": renderUnlocks(container); break;
+        case "notifications": renderNotifications(container); break;
+        case "sliders": renderSliders(container); break;
+        case "popup": renderPopupSettings(container); break;
+        case "settings": renderAppSettings(container); break;
+        case "support": renderSupportSettings(container); break;
+        case "legal": renderLegalSettings(container); break;
+        case "analytics": renderAnalytics(container); break;
+        case "logs": renderLogs(container); break;
+        case "admins": renderAdmins(container); break;
       }
+      decorateMobileTables(container);
     }
 
     function navigateToSection(sectionKey) {
@@ -962,7 +1152,7 @@
                 <tr>
                   <th>User</th>
                   <th>Package / Amount</th>
-                  <th>Method &amp; Sender</th>
+                  <th>Method</th>
                   <th>Transaction ID</th>
                   <th>Status</th>
                   <th>Actions</th>
@@ -985,7 +1175,7 @@
                       </td>
                       <td>
                         <strong>${esc((d.paymentMethod || "").toUpperCase())}</strong>
-                        ${d.senderNumber ? `<br><span class="small muted">From: ${esc(d.senderNumber)}</span>` : ""}
+                        ${d.senderNumber ? `<br><span class="small muted">Legacy Ref: ${esc(d.senderNumber)}</span>` : ""}
                       </td>
                       <td>
                         <code>${esc(d.transactionId)}</code>
@@ -1014,6 +1204,7 @@
         btn.onclick = () => {
           store.depositFilter = btn.dataset.depFilter;
           renderDeposits(el);
+          decorateMobileTables(el);
         };
       });
       el.querySelectorAll("[data-approve-dep]").forEach((btn) => {
@@ -1022,20 +1213,29 @@
       el.querySelectorAll("[data-reject-dep]").forEach((btn) => {
         btn.onclick = () => openRejectDepositModal(btn.dataset.rejectDep);
       });
+      decorateMobileTables(el);
     }
 
     function openApproveDepositModal(reqId) {
       const dep = store.deposits.find((d) => d.id === reqId);
       if (!dep) return;
+      const cleanTrx = String(dep.transactionId || "").trim().toLowerCase();
+      const duplicateApproved = cleanTrx ? store.deposits.find(
+        (other) => other.id !== reqId && other.status === "approved" && String(other.transactionId || "").trim().toLowerCase() === cleanTrx
+      ) : null;
       showModal("Approve Deposit Request", `
         <form id="approve-dep-form" class="stack-sm">
           <div class="subcard">
             <div><strong>${esc(dep.userName || "Player")}</strong> (${esc(dep.userEmail)})</div>
             <div class="small muted">Coins to credit: <strong style="color:var(--gold)">+${dep.coins} Coins</strong></div>
             <div class="small muted">Payment: ${esc((dep.paymentMethod || "").toUpperCase())} • ${esc(dep.amountDisplay)} (${esc(dep.currency)})</div>
-            ${dep.senderNumber ? `<div class="small muted">Sender: <code>${esc(dep.senderNumber)}</code></div>` : ""}
             <div class="small muted">Transaction ID: <code>${esc(dep.transactionId)}</code></div>
           </div>
+          ${duplicateApproved ? `
+            <div class="alert alert-error" style="margin:0;">
+              Warning: Transaction ID <code>${esc(dep.transactionId)}</code> was already approved on request <code>${esc(duplicateApproved.id)}</code>!
+            </div>
+          ` : ""}
           <label class="small">Optional Approval Note</label>
           <input id="dep-approve-note" placeholder="e.g. Verified TrxID" value="Verified and credited" />
           <button type="submit" class="btn btn-gold">Confirm Approve &amp; Credit +${dep.coins} Coins</button>
@@ -1045,6 +1245,19 @@
           e.preventDefault();
           const note = $("dep-approve-note").value.trim() || null;
           try {
+            if (cleanTrx) {
+              const dupSnap = await getDocs(
+                query(
+                  collection(db, "depositRequests"),
+                  where("transactionId", "==", String(dep.transactionId || "").trim()),
+                  where("status", "==", "approved"),
+                  limit(1)
+                )
+              );
+              if (!dupSnap.empty && dupSnap.docs[0].id !== reqId) {
+                throw new Error(`Duplicate Transaction ID: already approved on ${dupSnap.docs[0].id}`);
+              }
+            }
             await runTransaction(db, async (tx) => {
               const depRef = doc(db, "depositRequests", reqId);
               const depSnap = await tx.get(depRef);
